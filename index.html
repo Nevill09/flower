@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>для тебя</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>html,body{margin:0;height:100%;background:#180c14;overflow:hidden}canvas{display:block;width:100%;height:100%}</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const TITLE='для тебя:', WORD='длятебя';
+const tg=window.Telegram&&Telegram.WebApp;
+if(tg){tg.ready();tg.expand()}
+const c=document.getElementById('c'),x=c.getContext('2d');
+let W,H,R;
+function size(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0);R=Math.min(W*.43,H*.33)}
+size();onresize=size;
+
+const ease=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)};
+const fall=Array.from({length:12},()=>({x:Math.random(),y:Math.random(),s:.02+Math.random()*.04,r:3+Math.random()*5}));
+
+/* один лепесток: от центра к краю */
+function petal(angle,len,wid,light){
+  x.save();x.rotate(angle);
+  const path=new Path2D();
+  path.moveTo(0,0);
+  path.bezierCurveTo(len*.3,-wid,len*1.05,-wid*.9,len,0);
+  path.bezierCurveTo(len*1.05,wid*.9,len*.3,wid,0,0);
+  const g=x.createRadialGradient(0,0,0,0,0,len);
+  g.addColorStop(0,'#4a0a1c');g.addColorStop(.65,'#a81332');g.addColorStop(1,light);
+  x.shadowColor='#14040a';x.shadowBlur=14;x.fillStyle=g;x.fill(path);
+  x.shadowBlur=0;x.clip(path);
+  const f=Math.max(6,R/28);x.font=f+'px monospace';
+  let n=0;
+  for(let py=-wid;py<wid;py+=f)for(let px=0;px<len*1.05;px+=f*.65){
+    const edge=px/len;
+    x.fillStyle='rgba(255,'+(150+edge*70|0)+','+(170+edge*60|0)+','+(.12+edge*edge*.6)+')';
+    x.fillText(WORD[n++%WORD.length],px,py);
+  }
+  x.restore();
+}
+
+let start=performance.now();
+c.onclick=()=>{start=performance.now();tg&&tg.HapticFeedback&&tg.HapticFeedback.impactOccurred('light')};
+
+function frame(now){
+  const t=(now-start)/1000;
+  const cy=H*.5;
+  const bg=x.createRadialGradient(W/2,cy,0,W/2,cy,H*.65);
+  bg.addColorStop(0,'#4a1127');bg.addColorStop(1,'#180c14');
+  x.fillStyle=bg;x.fillRect(0,0,W,H);
+
+  for(const p of fall){
+    const y=((p.y+t*p.s)%1)*H, px=p.x*W+Math.sin(t+p.y*9)*14;
+    x.fillStyle='rgba(215,80,120,.55)';x.beginPath();
+    x.ellipse(px,y,p.r,p.r*.6,t+p.x*6,0,7);x.fill();
+  }
+
+  x.fillStyle='#c9b8bf';x.textAlign='center';x.font='24px system-ui';
+  const typed=TITLE.slice(0,Math.floor(Math.max(0,t-.3)*7));
+  x.fillText(typed+(t%1<.5?'|':' '),W/2,H*.11);
+  x.textAlign='left';
+
+  const b=ease((t-.7)/4.3);
+  if(b>0){
+    x.save();x.translate(W/2,cy);x.rotate((1-b)*-1.4+Math.sin(t*.4)*.03);
+    const layers=[[8,1,.62],[7,.84,.55],[6,.67,.46],[5,.51,.36],[4,.36,.27],[3,.22,.17]];
+    layers.forEach(([k,l,w],j)=>{
+      const open=ease(b*1.6-j*.1);
+      const len=R*l*(.15+.85*open);
+      for(let i=0;i<k;i++)
+        petal(i*6.283/k+j*.7+(1-open)*1.2,len,R*w*(.2+.8*open),i%2?'#d9546c':'#eaa0a8');
+    });
+    x.fillStyle='#f0b04a';
+    for(let i=0;i<14;i++){x.beginPath();x.arc(Math.cos(i*2.4)*i*R*.004,Math.sin(i*2.4)*i*R*.004,1.6,0,7);x.fill()}
+    x.restore();
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
